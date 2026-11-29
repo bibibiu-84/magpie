@@ -603,8 +603,10 @@ var FreeFirst = Strategy{ByFree: true, Order: func(_ string, seats []Seat) []int
 //
 //   - the free seats with quota left, by when it is lost first, to the
 //     hour (Expires: the soonest of its windows' renewals and of its
-//     credits' lapse); one that tells neither after those that do, those
-//     alike in their listed order;
+//     credits' lapse); one that tells neither after those that do; those
+//     renewing in the same hour by how much of what is left is lost soon
+//     unspent (Seat.Lapsing), most first, as Least used first does; the
+//     rest in their listed order;
 //   - the paid seats with quota left, as Smart orders them;
 //   - the used up, free or paid (a known window all but used up, or
 //     resting out of quota or credit), as Smart orders its used up.
@@ -627,6 +629,12 @@ var FreeExpiring = Strategy{ByFree: true, ByPlan: true, Order: func(pool string,
 	sort.SliceStable(free, func(i, j int) bool {
 		x, y := Expires(seats[free[i]]).Truncate(time.Hour), Expires(seats[free[j]]).Truncate(time.Hour)
 		if x.Equal(y) {
+			if x.IsZero() {
+				return false
+			}
+			if a, b := seats[free[i]].Lapsing, seats[free[j]].Lapsing; a != b {
+				return a > b
+			}
 			return false
 		}
 		if x.IsZero() || y.IsZero() {
